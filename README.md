@@ -25,9 +25,10 @@ and visual system, ordinary desktop completeness, and workspace/navigation featu
 continuing product build. Work still lands as small, launchable slices rather than one large
 rewrite.
 
-Current Build 04 work is stacked off `main`: `build/04-01-design-tokens` contains the visual
-tokens/themes work and PR #8's editor-pane plus collapsible-sidebar shell. Those changes are not
-yet production `main`.
+Build 04 slices 04.01 and 04.02 are also merged into `main` through PR #10: visual
+tokens/themes, a Compact profile, and PR #8's editor-pane plus collapsible-sidebar shell.
+This branch adds Build 04.03: a read-only folder tree with one active document and
+Save/Discard/Cancel protection when switching edited documents. Owner manual acceptance is pending.
 
 See `docs/STATUS.md` for the exact branch and acceptance state.
 

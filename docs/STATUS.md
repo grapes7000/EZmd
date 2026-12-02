@@ -41,16 +41,25 @@ These are **not three sequential phases that must finish one at a time**. They m
 when that produces the simplest useful next slice. Every implementation change must still be small,
 launchable, explicitly approved, and tested.
 
-Current stacked development state:
+Merged Build 04 implementation:
 
 - `build/04-01-design-tokens` adds Widgets-native spacing/radius/control tokens, a Compact visual
   profile, and built-in Light/Dark themes.
 - PR #8, **Add editor-pane layout and collapsible sidebar shell**, has been merged into
   `build/04-01-design-tokens`. It moves the formatting toolbar into the editor pane and adds the
   resizable/collapsible/hideable Documents sidebar shell.
-- That stacked Build 04 work is **not yet merged into `main`**.
+- PR #10 merged both slices into `main` (merge commit `519fb52`).
 
-Document navigation itself is not implemented by the sidebar-shell slice.
+### 04.03 — Folder tree and guarded document switching
+
+Implemented on `build/04-03-folder-tree`; owner manual acceptance and cross-platform validation are
+pending. The full Linux gate passes (603 PR tests, 96% coverage, clean lint/format/type checks).
+Open Folder shows a read-only tree of document files. Double-click or Enter opens one
+active document. Save/Discard/Cancel protects actual edits when switching or closing a document;
+cursor movement, selection, and presentation changes do not prompt. Close Folder leaves the
+active document intact. No tabs or file-management operations are added.
+
+See docs/builds/04-03-folder-tree-plan.md for behavior, tests, and manual acceptance.
 
 See `docs/builds/04-desktop-workspace.md` and `docs/UI_DIRECTION.md`.
 

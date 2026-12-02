@@ -69,12 +69,18 @@ touching another if the next approved slice is smaller and more useful elsewhere
 
 ## Current Build 04 implementation state
 
-The active work is stacked off `main`:
+The first two slices were developed on stacked branches:
 
 1. **04.01 — design tokens/themes** on `build/04-01-design-tokens`.
 2. **04.02 — editor pane + sidebar shell**, merged into that branch through PR #8.
 
-The stacked branch is not yet production `main`.
+PR #10 merged both slices into production `main` (merge commit `519fb52`).
+
+The current development slice is:
+
+- **04.03 — folder tree and guarded switching** is owner-approved and implemented locally.
+   Automated validation and owner acceptance are recorded in
+   docs/builds/04-03-folder-tree-plan.md. It is not yet merged.
 
 No later candidate in this roadmap is automatically approved for implementation. The owner chooses
 the next focused slice, and that task defines its exact behavior and acceptance criteria.
