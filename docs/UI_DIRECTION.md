@@ -1,7 +1,7 @@
 # UI direction
 
-Status: active Build 04 direction. Parts of this direction are already implemented on stacked
-development branches; the document is not a command to implement every remaining item.
+Status: active Build 04 direction. The initial themes and sidebar-shell slices are merged into
+`main`; the document is not a command to implement every remaining item.
 
 ## Purpose
 
@@ -13,15 +13,16 @@ They may be interleaved in small slices.
 
 ## Current development state
 
-On the stacked Build 04 branch:
+On production `main`:
 
 - semantic spacing/radius/control tokens and built-in Light/Dark themes exist;
 - the formatting toolbar belongs to a dedicated editor pane;
 - a left Documents sidebar shell is resizable, collapsible to a rail, and completely hideable.
 
-Those changes are not yet on production `main`.
+PR #10 merged those changes into `main` (merge commit `519fb52`).
 
-The sidebar does not yet provide document navigation.
+Build 04.03 adds document navigation on this development branch; owner manual acceptance is
+pending. See docs/builds/04-03-folder-tree-plan.md.
 
 ## Visual direction
 
@@ -69,7 +70,7 @@ Do not add durable page-size or margin metadata to Markdown merely to achieve th
 
 ## Sidebar and workspace
 
-The sidebar shell is already established in stacked Build 04 work.
+The sidebar shell is already established on `main`.
 
 Later Build 04 slices may add:
 

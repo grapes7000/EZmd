@@ -14,6 +14,7 @@ The editor is a QTextEdit subclass backed by Qt's single QTextDocument. There is
 
 - src/ezmd/core/files.py — UTF-8 reads and safe replacement writes with QSaveFile.
 - src/ezmd/ui/main_window.py — window construction, actions, editor state, and file workflow.
+- src/ezmd/ui/file_browser.py — read-only filesystem tree and folder selection state (local 04.03).
 - src/ezmd/ui/formatting.py — semantic formatting operations on the Qt document.
 - src/ezmd/ui/markdown_whitespace.py — narrow whitespace encoding at Markdown Open/Save.
 - src/ezmd/ui/quote_editor.py — paints the blockquote rail without storing presentation text.
@@ -81,3 +82,15 @@ If a future product feature requires behavior Qt cannot represent safely, that p
 ## Change rule
 
 Do not design infrastructure for a hypothetical future feature. Add the smallest thing required by the active build, then reevaluate with real behavior and tests.
+
+## Local Build 04.03 navigation
+
+FileBrowser owns QFileSystemModel/QTreeView and a browsing root independent of current_path.
+Qt populates and watches folders; no Python recursive scan or custom worker is added. File
+activation requests MainWindow.open_path. MainWindow alone owns the unsaved decision and loader.
+Only successful loading replaces the editor contents; failed saves, cancelled dialogs, and failed
+reads keep the current document. QTextDocument's native modified flag tracks edits, independently
+of tree selection and cursor/view state. A switch-in-progress guard prevents nested navigation.
+
+Document resets temporarily block editor signals so toolbar synchronization cannot inspect Qt's
+intermediate cursor state. Replaced documents are released after the new document is installed.

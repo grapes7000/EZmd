@@ -1,7 +1,8 @@
 # Build 04 — Desktop workspace
 
-Status: active umbrella build; implementation proceeds through small approved slices on stacked
-development branches.
+Status: active umbrella build; slices 04.01 and 04.02 are merged into `main`.
+Slice 04.03 folder browsing is implemented locally and awaits owner acceptance; see
+04-03-folder-tree-plan.md. Further implementation proceeds through small approved slices.
 
 ## Purpose
 
@@ -32,12 +33,12 @@ A later Build 04 slice may come from any of the three areas if it is the smalles
 
 ## Current baseline
 
-Production `main` contains Builds 01-03.
+Production `main` contains Builds 01-03 and Build 04 slices 04.01 and 04.02.
 
 Build 03 Markdown persistence is merged and used as the file-format baseline. Its Windows
 round-trip/CI issue is known deferred acceptance debt and is not the active Build 04 task.
 
-## Current stacked implementation
+## Merged implementation
 
 ### 04.01 — Design tokens and themes
 
@@ -67,7 +68,8 @@ Implemented there:
 
 Document navigation is deliberately not part of this slice.
 
-The stacked Build 04 branch has not yet been merged into production `main`.
+PR #10 merged both slices into production `main` (merge commit `519fb52`).
+This records implementation landing, not a new claim of owner manual acceptance.
 
 ## Remaining Build 04 areas
 

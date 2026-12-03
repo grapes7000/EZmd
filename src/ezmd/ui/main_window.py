@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 
 from ezmd.core.files import read_text, write_text
 from ezmd.ui import formatting, markdown_whitespace
+from ezmd.ui.file_browser import FileBrowser
 from ezmd.ui.quote_editor import QuoteTextEdit
 from ezmd.ui.visual_profiles import (
     DEFAULT_PROFILE,
@@ -92,6 +93,7 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.current_path: Path | None = None
+        self._switching_document = False
         self.editor_pane = QWidget(self)
         self.editor = QuoteTextEdit(self.editor_pane)
         self.editor.setAcceptRichText(False)
@@ -140,7 +142,10 @@ class MainWindow(QMainWindow):
         self.sidebar_expand_button.clicked.connect(self._expand_sidebar)
         sidebar_layout.addWidget(self.sidebar_expand_button, 0, Qt.AlignmentFlag.AlignHCenter)
         self.sidebar_expand_button.hide()
-        sidebar_layout.addStretch()
+        self.file_browser = FileBrowser(self.sidebar)
+        self.file_browser.open_folder_requested.connect(self.open_folder)
+        self.file_browser.file_requested.connect(self._open_browser_file)
+        sidebar_layout.addWidget(self.file_browser, 1)
         self.sidebar.setMinimumWidth(SIDEBAR_MIN_WIDTH)
         self.sidebar.setMaximumWidth(SIDEBAR_MAX_WIDTH)
         self._expanded_sidebar_width = SIDEBAR_WIDTH
@@ -178,6 +183,18 @@ class MainWindow(QMainWindow):
         self.redo_action = self._add_action("Redo", QKeySequence.StandardKey.Redo, self.editor.redo)
         for action in (self.new_action, self.open_action, self.save_action):
             file_menu.addAction(action)
+        self.close_document_action = self._add_action(
+            "Close Document", QKeySequence.StandardKey.Close, self.new_document
+        )
+        file_menu.addAction(self.close_document_action)
+        file_menu.addSeparator()
+        self.open_folder_action = QAction("Open Folder", self)
+        self.open_folder_action.triggered.connect(self.open_folder)
+        file_menu.addAction(self.open_folder_action)
+        self.close_folder_action = QAction("Close Folder", self)
+        self.close_folder_action.triggered.connect(self.close_folder)
+        self.close_folder_action.setEnabled(False)
+        file_menu.addAction(self.close_folder_action)
         for action in (self.undo_action, self.redo_action):
             edit_menu.addAction(action)
 
@@ -379,6 +396,7 @@ class MainWindow(QMainWindow):
         self._expanded_sidebar_width = self.sidebar.width()
         self._sidebar_collapsed = True
         self.sidebar_header.hide()
+        self.file_browser.hide()
         self.sidebar_expand_button.show()
         self.sidebar.setFixedWidth(SIDEBAR_RAIL_WIDTH)
         # A fixed child width alone does not update QSplitter's reserved pane width.
@@ -395,6 +413,7 @@ class MainWindow(QMainWindow):
         self.sidebar.setMaximumWidth(SIDEBAR_MAX_WIDTH)
         self.sidebar_expand_button.hide()
         self.sidebar_header.show()
+        self.file_browser.show()
         self.splitter.setSizes(
             [
                 self._expanded_sidebar_width,
@@ -422,7 +441,8 @@ class MainWindow(QMainWindow):
         choice = QMessageBox.warning(
             self,
             "Unsaved changes",
-            "Save changes to this document?",
+            f"Save changes to “{self.current_path.name if self.current_path else 'Untitled'}” "
+            "before continuing?",
             QMessageBox.StandardButton.Save
             | QMessageBox.StandardButton.Discard
             | QMessageBox.StandardButton.Cancel,
@@ -432,34 +452,101 @@ class MainWindow(QMainWindow):
             return self.save_document()
         return choice == QMessageBox.StandardButton.Discard
 
-    def new_document(self) -> None:
-        if not self._confirm_unsaved_changes():
-            return
-        self.editor.setPlainText("")
-        self.current_path = None
-        self.editor.document().setModified(False)
-        self._update_title()
-        self.editor.setFocus()
-
-    def open_document(self) -> None:
-        if not self._confirm_unsaved_changes():
-            return
-        filename, _ = QFileDialog.getOpenFileName(
-            self,
-            "Open Document",
-            "",
-            "Documents (*.md *.markdown *.txt);;All Files (*)",
-        )
+    def open_folder(self) -> None:
+        filename = QFileDialog.getExistingDirectory(self, "Open Folder")
         if not filename:
             return
-        path = Path(filename)
+        try:
+            self.file_browser.open_folder(Path(filename))
+        except OSError as error:
+            QMessageBox.critical(self, "Could not open folder", str(error))
+            return
+        self.close_folder_action.setEnabled(True)
+        self.show_sidebar_action.setChecked(True)
+        self._expand_sidebar()
+
+    def close_folder(self) -> None:
+        self.file_browser.close_folder()
+        self.close_folder_action.setEnabled(False)
+
+    def new_document(self) -> None:
+        if self._switching_document:
+            return
+        self._switching_document = True
+        try:
+            if not self._confirm_unsaved_changes():
+                return
+            with QSignalBlocker(self.editor):
+                self.editor.setPlainText("")
+            self.undo_action.setEnabled(False)
+            self.redo_action.setEnabled(False)
+            self._sync_formatting()
+            self.current_path = None
+            self.editor.document().setModified(False)
+            self.file_browser.select_document(None)
+            self._update_title()
+            self.editor.setFocus()
+        finally:
+            self._switching_document = False
+
+    def _is_current_file(self, path: Path) -> bool:
+        if self.current_path is None:
+            return False
+        if path.absolute() == self.current_path.absolute():
+            return True
+        try:
+            return path.samefile(self.current_path)
+        except OSError:
+            return False
+
+    def _open_browser_file(self, filename: str) -> None:
+        self.open_path(Path(filename))
+
+    def open_path(self, path: Path) -> bool:
+        """A tree switch commits only after the unsaved decision and successful loading."""
+        if self._switching_document:
+            return False
+        if self._is_current_file(path):
+            self.file_browser.select_document(self.current_path)
+            return True
+        self._switching_document = True
+        try:
+            if not self._confirm_unsaved_changes():
+                return False
+            return self._load_document(path)
+        finally:
+            self._switching_document = False
+            self.file_browser.select_document(self.current_path)
+
+    def open_document(self) -> None:
+        if self._switching_document:
+            return
+        self._switching_document = True
+        try:
+            # Retain File > Open's existing guard-before-picker behavior.
+            if not self._confirm_unsaved_changes():
+                return
+            filename, _ = QFileDialog.getOpenFileName(
+                self,
+                "Open Document",
+                "",
+                "Documents (*.md *.markdown *.txt);;All Files (*)",
+            )
+            if filename and not self._is_current_file(Path(filename)):
+                self._load_document(Path(filename))
+        finally:
+            self._switching_document = False
+            self.file_browser.select_document(self.current_path)
+
+    def _load_document(self, path: Path) -> bool:
+        """Read/parse before replacing anything; callers handle the unsaved decision once."""
         try:
             text = read_text(path)
         except (OSError, UnicodeError) as error:
             QMessageBox.critical(
                 self, "Could not open document", f"Could not open {path.name}: {error}"
             )
-            return
+            return False
         if path.suffix.lower() in (".md", ".markdown"):
             # Parse separately so a load failure cannot discard the live document.
             loaded_document = QTextDocument(self.editor)
@@ -473,25 +560,39 @@ class MainWindow(QMainWindow):
                 QMessageBox.critical(
                     self, "Could not open document", f"Could not open {path.name}: {error}"
                 )
-                return
+                return False
             loaded_document.setModified(False)
             loaded_document.setUndoRedoEnabled(True)
             old_document = self.editor.document()
             old_document.undoAvailable.disconnect(self.undo_action.setEnabled)
             old_document.redoAvailable.disconnect(self.redo_action.setEnabled)
             old_document.modificationChanged.disconnect(self._update_title)
-            self.editor.setDocument(loaded_document)
+            # Keep ownership explicit until the editor has released its old document.
+            old_document.setParent(self)
+            # setDocument emits cursor signals while replacing the native text control.
+            # Synchronize the toolbar only after the new cursor/document are installed.
+            with QSignalBlocker(self.editor):
+                self.editor.setDocument(loaded_document)
+            old_document.deleteLater()
             # setDocument replaces the QTextDocument, so its signals no longer reach the window.
             self._connect_document_signals(loaded_document)
             self.undo_action.setEnabled(False)
             self.redo_action.setEnabled(False)
             self._sync_formatting()
         else:
-            self.editor.setPlainText(text)
+            # Qt can emit selection/format signals during the reset with a stale cursor.
+            with QSignalBlocker(self.editor):
+                self.editor.setPlainText(text)
+            self.undo_action.setEnabled(False)
+            self.redo_action.setEnabled(False)
+            self._sync_formatting()
         self.current_path = path
         self.editor.document().setModified(False)
         self._update_title()
         self.editor.setFocus()
+
+        self.file_browser.select_document(path)
+        return True
 
     def save_document(self) -> bool:
         path = self.current_path
@@ -530,7 +631,7 @@ class MainWindow(QMainWindow):
         return True
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        if self._confirm_unsaved_changes():
+        if not self._switching_document and self._confirm_unsaved_changes():
             event.accept()
         else:
             event.ignore()
